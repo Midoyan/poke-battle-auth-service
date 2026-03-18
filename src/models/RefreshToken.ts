@@ -3,13 +3,11 @@ import { REFRESH_TOKEN_TTL } from '#config';
 
 const refreshTokenSchema = new Schema(
   {
-    // TODO: create a mongoose schema for storing refresh tokens
-    // this should include at least the token itself and expireAt
-    // expireAt: https://mongoosejs.com/docs/api/schemadateoptions.html#SchemaDateOptions.prototype.expires
-    // You could also store additional information like the userId or device info in more elaborate cases
+    token: { type: String },
+    userId: { type: Schema.ObjectId, ref: "User", required: true  }
   },
   {
-    timestamps: { createdAt: true, updatedAt: false }
+    timestamps: { createdAt: true, updatedAt: false, expireAfterSeconds: REFRESH_TOKEN_TTL}
   }
 );
 

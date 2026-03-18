@@ -5,12 +5,12 @@ const emailSchema = z.string({ error: emailError }).trim().email({ error: emailE
 
 const basePasswordSchema = z
   .string({ error: 'Password must be a string' })
-  .min(12, { error: 'Password must be at least 12 characters.' })
+  .min(6, { error: 'Password must be at least 12 characters.' })
   .max(512, { error: 'The length of this Password is excessive.' });
 
-const serviceSchema = z.string().max(128).optional();
+const serviceSchema = z.string().max(128).optional(); // hae?
 
-export const registerSchema = z
+export const userBaseSchema = z
   .object(
     {
       email: emailSchema,
@@ -21,14 +21,20 @@ export const registerSchema = z
         .regex(/[!@#$%^&*()_+\-=\[\]{}|;:'",.<>/?`~]/, {
           error: 'Password must include at least one special character'
         }),
-      confirmPassword: z.string(),
       firstName: z.string().min(1).max(50).optional(),
       lastName: z.string().min(1).max(50).optional()
-    },
-    { error: 'Please provide a valid email and a secure password.' }
-  )
-  .strict()
-  .refine(data => data.password === data.confirmPassword, { error: "Passwords don't match" });
+    }
+  ).strict();
+
+export const registerSchema = userBaseSchema
+  .extend({
+    confirmPassword: z.string()
+  })
+  .refine(data => data.password === data.confirmPassword, {
+    error: "Passwords don't match"
+  });
+
+export const updateUserSchema = userBaseSchema.partial();
 
 export const loginSchema = z.object({
   email: emailSchema,
