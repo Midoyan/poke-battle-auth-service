@@ -111,6 +111,53 @@ export const login: RequestHandler = async (req, res, next) => {
   }
 };
 
+export const delUser: RequestHandler = async (req, res, next) => {
+  try {
+    const { accessToken } = req.cookies;
+    if (!accessToken)
+      throw new Error("No Access Token Provided", { cause: { status: 401 } });
+
+    try {
+      const payload = jwt.verify(accessToken, ACCESS_JWT_SECRET) as jwt.JwtPayload;
+      if (!payload.id ) {
+        throw new Error("Invalid access token.", { cause: { status: 401 } });
+      }
+
+    const id=payload.id;
+    const user = await User.findById(id);
+    if (!user) throw new Error("User Not Found", { cause: { status: 404 } }); // better: neutral message
+
+    await user.deleteOne();
+    await RefreshToken.deleteMany({ userId: user._id });
+
+    res.clearCookie("accessToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+    });
+
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+    });
+
+    res.status(200).json({ msg: "User deleted" });
+    return;
+    } catch (error) {
+      if (error instanceof jwt.TokenExpiredError) {
+       res.setHeader("WWW-Authenticate", 'Bearer error="token_expired", error_description="The access token expired"');
+       res.status(401).json({ message: "Access token expired" });
+       return;
+      }
+      return next(new Error("Invalid access token.", { cause: { status: 401 } }));
+    }
+  } catch (error) {
+    return next(error);
+  }
+};
+
+
 export const refresh: RequestHandler = async (req, res, next) => {
   // TODO: Implement access token refresh and refresh token rotation
   // Get the refresh token from the cookies and verify it
@@ -129,7 +176,7 @@ export const refresh: RequestHandler = async (req, res, next) => {
 
     const user = await User.findById(dbToken.userId);
     await dbToken.deleteOne();
-    if (!user) throw new Error("User Not Found", { cause: { status: 401 } }); // better: neutral message
+    if (!user) throw new Error("User Not Found", { cause: { status: 404 } }); // better: neutral message
 
     const newRefreshToken = crypto.randomUUID();
     await RefreshToken.create({ token: newRefreshToken, userId: user._id });
@@ -204,17 +251,20 @@ export const me: RequestHandler = async (req, res, next) => {
     try {
       const payload = jwt.verify(accessToken, ACCESS_JWT_SECRET) as jwt.JwtPayload;
       if (!payload.id || !payload.email) {
-        return next(new Error("Invalid access token.", { cause: { status: 401 } }));
+        throw new Error("Invalid access token.", { cause: { status: 401 } });
       }
-      const user = {
-        id: payload.id,
-        email: payload.email,
-      };
-      return res.status(200).json(user);
+
+      const email=payload.email;
+      const user = await User.findOne({email});
+      if (!user) throw new Error("User Not Found", { cause: { status: 401 } }); // better: neutral message
+
+      res.status(200).json(user);
+      return;
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
        res.setHeader("WWW-Authenticate", 'Bearer error="token_expired", error_description="The access token expired"');
-       return res.status(401).json({ message: "Access token expired" });
+       res.status(401).json({ message: "Access token expired" });
+       return;
       }
       return next(new Error("Invalid access token.", { cause: { status: 401 } }));
     }
@@ -222,3 +272,4 @@ export const me: RequestHandler = async (req, res, next) => {
     return next(error);
   }
 };
+

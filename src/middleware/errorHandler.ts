@@ -7,7 +7,7 @@ type ErrorPayload = {
   code?: string;
 };
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   process.env.NODE_ENV !== "production" && console.error(err.stack);
   if (err instanceof Error) {
     const payload: ErrorPayload = { message: err.message };
@@ -27,3 +27,5 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(500).json({ message: "Internal server error" });
   return;
 };
+
+export default errorHandler;
